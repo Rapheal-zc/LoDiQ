@@ -1,0 +1,40 @@
+cmake_minimum_required(VERSION 3.18)
+project(lodiq_mxfp4_cutlass_sm120 LANGUAGES CXX CUDA)
+
+find_package(Python3 REQUIRED COMPONENTS Interpreter Development)
+execute_process(
+  COMMAND "${Python3_EXECUTABLE}" -c "import torch; print(torch.utils.cmake_prefix_path)"
+  OUTPUT_VARIABLE TORCH_CMAKE_PREFIX_PATH OUTPUT_STRIP_TRAILING_WHITESPACE
+  RESULT_VARIABLE TORCH_STATUS
+)
+if(NOT TORCH_STATUS EQUAL 0)
+  message(FATAL_ERROR "PyTorch is not importable from the selected Python")
+endif()
+list(INSERT CMAKE_PREFIX_PATH 0 "${TORCH_CMAKE_PREFIX_PATH}")
+find_package(Torch REQUIRED)
+find_package(pybind11 CONFIG REQUIRED)
+find_package(CUDAToolkit REQUIRED)
+find_library(TORCH_PYTHON_LIBRARY torch_python PATHS "${TORCH_INSTALL_PREFIX}/lib" REQUIRED)
+
+set(CUTLASS_ROOT "" CACHE PATH "Path to an NVIDIA CUTLASS checkout")
+if(NOT CUTLASS_ROOT)
+  set(CUTLASS_ROOT "$ENV{LODIQ_CUTLASS_ROOT}")
+endif()
+if(NOT CUTLASS_ROOT OR NOT EXISTS "${CUTLASS_ROOT}/include/cutlass/cutlass.h")
+  message(FATAL_ERROR "Set CUTLASS_ROOT or LODIQ_CUTLASS_ROOT to a CUTLASS checkout")
+endif()
+
+include_directories(include "${CUTLASS_ROOT}/include" "${CUTLASS_ROOT}/tools/util/include")
+set(CMAKE_CUDA_ARCHITECTURES 120a)
+add_compile_options(-w -fpermissive)
+add_library(lodiq_mxfp4_cutlass_objs OBJECT src/mxfp4.cu src/api.cu src/reorder.cu)
+set_target_properties(lodiq_mxfp4_cutlass_objs PROPERTIES POSITION_INDEPENDENT_CODE ON)
+target_compile_definitions(lodiq_mxfp4_cutlass_objs PRIVATE CUTLASS_ARCH_MMA_SM120_SUPPORTED)
+target_compile_options(lodiq_mxfp4_cutlass_objs PRIVATE $<$<COMPILE_LANGUAGE:CUDA>:--expt-relaxed-constexpr>)
+add_library(_lodiq_mxfp4_cutlass MODULE src/bindings.cpp $<TARGET_OBJECTS:lodiq_mxfp4_cutlass_objs>)
+target_include_directories(_lodiq_mxfp4_cutlass PRIVATE "${Python3_INCLUDE_DIRS}")
+set_target_properties(_lodiq_mxfp4_cutlass PROPERTIES PREFIX "" LIBRARY_OUTPUT_DIRECTORY "${CMAKE_SOURCE_DIR}/../..")
+target_compile_definitions(_lodiq_mxfp4_cutlass PRIVATE CUTLASS_ARCH_MMA_SM120_SUPPORTED TORCH_EXTENSION_NAME=_lodiq_mxfp4_cutlass)
+target_compile_options(_lodiq_mxfp4_cutlass PRIVATE $<$<COMPILE_LANGUAGE:CUDA>:--expt-relaxed-constexpr>)
+target_link_libraries(_lodiq_mxfp4_cutlass PRIVATE pybind11::module "${TORCH_LIBRARIES}" "${TORCH_PYTHON_LIBRARY}" CUDA::cudart)
+set_property(TARGET _lodiq_mxfp4_cutlass PROPERTY CXX_STANDARD 17)

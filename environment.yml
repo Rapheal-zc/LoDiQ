@@ -1,0 +1,10 @@
+name: lodiq
+channels:
+  - conda-forge
+dependencies:
+  - python=3.11
+  - pip
+  - cmake=4.3.1
+  - ninja=1.13.2
+  - gxx_linux-64=14.3.0
+  - pybind11-global=3.0.3

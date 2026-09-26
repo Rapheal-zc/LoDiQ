@@ -1,0 +1,60 @@
+# Python environments, caches, coverage, and package outputs.
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+.venv/
+venv/
+dist/
+*.egg-info/
+
+# Native build products and host-local configuration.
+/build/
+cmake-build-*/
+CMakeCache.txt
+CMakeFiles/
+*.a
+*.dylib
+*.dll
+*.o
+*.so
+configs/rtx5090.env
+.env
+.env.*
+!*.env.example
+
+# Root-level datasets, experiment outputs, caches, and exported runs.
+/data/
+/logs/
+/paper_results/
+/cache/
+/artifacts/
+/runs/
+/results/
+/outputs/
+/models/
+/checkpoints/
+
+# Model, tensor-cache, dataset-cache, and profiler artifacts.
+*.arrow
+*.bin
+*.ckpt
+*.gguf
+*.npy
+*.npz
+*.parquet
+*.pkl
+*.pt
+*.pth
+*.safetensors
+*.trace.json
+*.trace.json.gz
+
+# Editor and operating-system metadata.
+.DS_Store
+.idea/
+.vscode/
+*~

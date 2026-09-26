@@ -1,0 +1,8 @@
+cff-version: 1.2.0
+message: "If you use LoDiQ in your work, please cite the accompanying paper and this software."
+title: "Distill Globally, Train Locally: Error-Localized Recovery for 4-bit LLMs"
+type: software
+authors:
+  - name: "LoDiQ Authors"
+version: 0.1.0
+license: MIT

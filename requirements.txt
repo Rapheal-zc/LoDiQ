@@ -1,0 +1,28 @@
+# Exact H20 reference stack used for training and reported evaluation metrics.
+# Keep this file synchronized with the release environment and pyproject.toml.
+accelerate==1.13.0
+blobfile==3.2.0
+click==8.3.3
+compressed-tensors==0.15.0.1
+cryptography==46.0.7
+datasets==2.18.0
+gpustat==1.1.1
+loguru==0.7.3
+lm-eval[hf]==0.4.12
+matplotlib==3.10.9
+numpy==2.4.4
+nvidia-ml-py==13.595.45
+pandas==3.0.2
+pyarrow==24.0.0
+PyYAML==6.0.3
+safetensors==0.7.0
+scipy==1.17.1
+sentencepiece==0.2.1
+tabulate==0.10.0
+tiktoken==0.12.0
+tilelang==0.1.8
+torch==2.8.0
+torchvision==0.23.0
+tqdm==4.67.3
+transformers==5.3.0
+transformers-stream-generator==0.0.5

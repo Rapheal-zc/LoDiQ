@@ -1,0 +1,209 @@
+schema_version: 1
+
+paper:
+  title: "Distill Globally, Train Locally: Error-Localized Recovery for 4-bit LLMs"
+  method: LoDiQ
+
+# Paper experiments used local model snapshots. An unknown upstream revision is
+# recorded as null rather than treating a moving `main` branch as immutable.
+models:
+  llama3_2_3b:
+    display_name: Llama-3.2-3B
+    model_id: meta-llama/Llama-3.2-3B
+    revision: null
+    chat_format: llama_base
+    main_accuracy: true
+  llama3_8b:
+    display_name: Llama-3-8B
+    model_id: meta-llama/Meta-Llama-3-8B
+    revision: null
+    chat_format: llama_base
+    main_accuracy: true
+  qwen3_8b:
+    display_name: Qwen3-8B
+    model_id: Qwen/Qwen3-8B
+    revision: null
+    chat_format: qwen
+    main_accuracy: true
+  qwen3_32b:
+    display_name: Qwen3-32B
+    model_id: Qwen/Qwen3-32B
+    revision: null
+    chat_format: qwen
+    main_accuracy: true
+  moonlight_16b_a3b_instruct:
+    display_name: Moonlight-16B-A3B-Instruct
+    model_id: moonshotai/Moonlight-16B-A3B-Instruct
+    revision: null
+    chat_format: moonlight
+    main_accuracy: true
+  acereason_nemotron_1_1_7b:
+    display_name: AceReason-Nemotron-1.1-7B
+    model_id: nvidia/AceReason-Nemotron-1.1-7B
+    revision: 2be9ed2fe532f39332ee47fd21899cab5fd6ec15
+    chat_format: qwen
+    main_accuracy: false
+    reasoning_qad_comparison: true
+
+data:
+  channel_localization:
+    dataset: allenai/c4
+    subset: en
+    split_file: c4-train.00000-of-01024.json.gz
+    sequences: 128
+    sequence_length: 2048
+    seed: 42
+  grca:
+    dataset: allenai/c4
+    subset: en
+    split_file: c4-train.00000-of-01024.json.gz
+    sequences: 64
+    sequence_length: 512
+    scored_positions_per_sequence: 511
+    seed: 42
+    confidence_standard_errors: 1.0
+  distillation:
+    dataset: AceReason-1.1-SFT
+    source_shards: "data-00000-of-00187.arrow through data-00003-of-00187.arrow"
+    answer_mode: full
+    preparation_sequence_limit: 8192
+    training_sequence_limit: 2048
+    requested_train_tokens: 1000000
+    requested_validation_tokens: 100000
+    cache_target: top-16-plus-remainder
+    cache_seed: 0
+
+quantization:
+  boundary: all_linear_projections_except_lm_head
+  selected_channels_per_projection: 128
+  formats:
+    mxfp4:
+      weight_bits: 4
+      activation_bits: 4
+      group_size: 32
+      element_format: E2M1
+      scale_format: E8M0
+    nvfp4:
+      weight_bits: 4
+      activation_bits: 4
+      group_size: 16
+      element_format: E2M1
+      scale_format: E4M3
+    int4:
+      weight_bits: 4
+      activation_bits: 4
+      group_size: 128
+      signed: true
+      symmetric: true
+
+profiles:
+  lite:
+    public_name: LoDiQ-Lite
+    residual_budget_percent: 0
+  pro:
+    public_name: LoDiQ-Pro
+    residual_budget_percent: 50
+    allocation: grca_exact_01_knapsack
+  max:
+    public_name: LoDiQ-Max
+    residual_budget_percent: 100
+
+training:
+  teacher_dtype: bfloat16
+  frozen_weight_numerics: target_4bit
+  h20_frozen_proxy_dtype: bfloat16
+  corrective_master_dtype: float32
+  student_forward: target_format_fake_quantization
+  optimizer: AdamW
+  learning_rate: 1.0e-5
+  weight_decay: 0.0
+  epochs: 1
+  warmup_steps: 0
+  micro_batch_size: 1
+  gradient_accumulation_steps: 1
+  max_gradient_norm: 1.0
+  seed: 0
+  hardware: NVIDIA H20
+
+evaluation:
+  seed: 0
+  dtype: bfloat16
+  apply_chat_template: false
+  zero_shot:
+    batch_size: auto
+    max_batch_size: 64
+    bootstrap_iterations: 0
+    tasks:
+      - piqa
+      - hellaswag
+      - arc_easy
+      - arc_challenge
+      - winogrande
+      - lambada_openai
+    primary_metrics:
+      piqa: acc_norm
+      hellaswag: acc_norm
+      arc_easy: acc_norm
+      arc_challenge: acc_norm
+      winogrande: acc
+      lambada_openai: acc
+    aggregate: unweighted_mean
+  wikitext2:
+    dataset: Salesforce/wikitext
+    config: wikitext-2-raw-v1
+    sequence_length: 2048
+    protocol: concatenate_with_double_newlines_then_nonoverlapping_blocks
+  mmlu:
+    dataset: cais/mmlu
+    subjects: all_57
+    fewshot: 5
+
+experiment_matrix:
+  main_accuracy:
+    models:
+      - llama3_2_3b
+      - llama3_8b
+      - qwen3_8b
+      - qwen3_32b
+      - moonlight_16b_a3b_instruct
+    formats: [mxfp4, nvfp4]
+    profiles: [lite, pro, max]
+    metrics: [wikitext2_perplexity, zero_shot_average, mmlu_5shot]
+  int4_extension:
+    models: [qwen3_8b]
+    formats: [int4]
+    profiles: [max]
+  component_ablation:
+    models: [qwen3_8b]
+    formats: [mxfp4]
+    profiles: [lite, pro, max]
+    compare_training: [zero_step, compact_teacher_kl]
+  distillation_data_and_token_ablation:
+    models: [qwen3_8b]
+    formats: [mxfp4, nvfp4]
+    profiles: [max]
+    token_budgets: [1000000, 5000000, 10000000]
+    datasets: [AceReason-1.1-SFT, RedPajama, teacher_generated, random_tokens]
+  reasoning:
+    qwen3_8b:
+      formats: [mxfp4, nvfp4]
+      profiles: [max]
+      tasks: [gpqa_diamond_avg_at_4, gsm8k_5shot]
+    acereason_nemotron_1_1_7b:
+      formats: [nvfp4]
+      profiles: [max]
+      tasks: [aime25_avg_at_30, aime26_avg_at_30]
+
+release_validation:
+  qwen3_8b_mxfp4_max:
+    checkpoint_format: lodiq_packed_mxfp4_v1
+    packed_weight_sha256: 405fce73097bdeda0f4972f841c70a99577750ee0a9cefc15dfce74ed330a296
+    packed_metadata_sha256: ba967f04fdba6678d4744562723faf11efcfa5316b91cd9ae74505c50b8399bf
+    paper_zero_shot_percent:
+      piqa: 77.26
+      hellaswag: 73.58
+      arc_easy: 78.83
+      arc_challenge: 56.66
+      winogrande: 69.14
+      lambada_openai: 63.01
+      average: 69.75

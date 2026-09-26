@@ -1,0 +1,39 @@
+name: tests
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  cpu-reference:
+    name: CPU reference tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    env:
+      LODIQ_MXFP4_BACKEND: reference
+      LODIQ_NVFP4_BACKEND: reference
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+
+      - name: Install CPU dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install --index-url https://download.pytorch.org/whl/cpu torch==2.8.0
+          python -m pip install -e ".[dev]"
+
+      - name: Run reference implementation tests
+        run: |
+          python -m pytest -q tests --ignore=tests/test_vllm_accuracy.py
